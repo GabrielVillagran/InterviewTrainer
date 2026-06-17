@@ -99,3 +99,36 @@ streamlit run app.py
 ```
 
 Then open the local URL shown in the terminal.
+
+## Recommended Input Format
+
+For best results, do not paste the full job offer. Paste only the sections that help generate technical interview questions.
+
+Example:
+
+Target role:
+iOS Engineer
+
+Responsibilities:
+- Own the native iOS app architecture and UI implementation.
+- Build and maintain a WidgetKit home screen widget.
+- Optimize iOS performance, memory usage, rendering, and battery efficiency.
+- Work with Unity integration, native plugins, Swift/ObjC bridging, and embedded Unity.
+
+Requirements:
+- 2+ years of native iOS development experience.
+- Swift, UIKit, SwiftUI.
+- App Store deployment.
+- WidgetKit.
+- Unity to iOS integration.
+- Mobile performance fundamentals.
+- AI coding tools.
+
+Avoid pasting:
+
+Benefits
+Salary
+Legal text
+Privacy policy
+Equal opportunity statements
+Long company descriptions

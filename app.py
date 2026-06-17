@@ -1,28 +1,8 @@
-# Activate virtual environment: .venv\Scripts\activate
-
-# This is the main screen that shows the user the information of the app
-# and lets them choose difficulty, number of questions, and topic for the interview.
-
-# Para usar preguntas locales hardcodeadas, solo necesitas:
-# 
-# streamlit run app.py
-# 
-# Para usar Ollama, necesitas:
-# 
-# 1. Streamlit corriendo
-# 2. Ollama corriendo en background
-# 3. El modelo descargado
-# 
-# En Windows normalmente Ollama queda corriendo como app/servicio después de instalarlo. Pero si no está corriendo, puedes abrir otra terminal y ejecutar:
-# 
-# ollama serve
-# 
-# Si te dice que el puerto ya está en uso, eso normalmente significa que Ollama ya está corriendo.
-
 import streamlit as st
 
 from src.quizz_data import get_questions
 from src.local_llm_quizz_generator import generate_questions_with_ollama
+from src.job_description_processor import build_clean_interview_context
 
 
 st.set_page_config(
@@ -59,7 +39,6 @@ def initialize_session_state() -> None:
 
 
 # Starts a new quizz using local questions.
-
 def start_quizz(
     topic: str,
     difficulty: str,
@@ -104,21 +83,85 @@ def reset_quizz() -> None:
     st.session_state.selected_answer = None
     st.session_state.missed_questions = []
 
+def show_generation_error(error: Exception) -> None:
+    """
+    Shows a friendly error message when quizz generation fails.
+    Technical details are printed only in the terminal.
+    """
 
+    print(f"[QUIZZ_GENERATION_ERROR] {repr(error)}")
+
+    st.error("The quizz could not be generated.")
+    st.write(
+        "Try again with fewer questions, a shorter job description, or only the technical requirements and responsibilities."
+    )
+    st.write(
+        "If you are using Ollama, make sure Ollama is running and the model is installed."
+    )
+        
 # Shows the initial form where the user configures the quizz.
 
 def show_quizz_setup() -> None:
     st.title("Interview Trainer")
 
     st.write(
-        "Practice technical interview questions with a quizz based on your role."
+        "Practice technical interview questions with a quizz based on the most relevant sections of a job description."
     )
 
     st.subheader("Create your quizz")
 
-    topic = st.text_input(
-        "What role are you preparing for?",
-        placeholder="Example: Senior iOS Developer"
+    st.info(
+        "For better results, do not paste the full job offer. "
+        "Paste only the sections related to responsibilities, requirements, must-have skills, nice-to-have skills, and tech stack."
+    )
+
+    with st.expander("What should I paste?", expanded=True):
+        st.markdown(
+            """
+            Paste only the most useful sections of the job offer, such as:
+
+            - About the role / About the job
+            - Responsibilities
+            - You will
+            - Requirements
+            - Must-Have
+            - Nice to Have
+            - What we're looking for
+            - Tech stack
+            - Tools and technologies
+
+            Avoid pasting:
+
+            - Benefits
+            - Salary
+            - Legal text
+            - Privacy policy
+            - Equal opportunity statements
+            - Long company descriptions
+            """
+        )
+
+    role_title = st.text_input(
+        "Target role",
+        placeholder="Example: Junior Full Stack Software Engineer, Backend Developer, Senior iOS Engineer"
+    )
+
+    interview_context = st.text_area(
+        "Paste the relevant job sections",
+        placeholder=(
+            "Example:\n\n"
+            "About the role:\n"
+            "We are looking for a Junior Full Stack Software Engineer...\n\n"
+            "Responsibilities:\n"
+            "- Build and maintain frontend and backend features.\n"
+            "- Write tests and documentation.\n"
+            "- Work with product, design, and data teams.\n\n"
+            "Requirements:\n"
+            "- 1+ years of software development experience.\n"
+            "- Knowledge of algorithms, data structures, and distributed systems.\n"
+            "- Familiarity with Golang, TypeScript, React, AWS, DynamoDB, Lambda, SQS."
+        ),
+        height=300
     )
 
     difficulty = st.selectbox(
@@ -129,7 +172,7 @@ def show_quizz_setup() -> None:
     number_of_questions = st.slider(
         "Number of questions",
         min_value=1,
-        max_value=10,
+        max_value=5,
         value=5
     )
 
@@ -139,34 +182,48 @@ def show_quizz_setup() -> None:
     )
 
     if st.button("Generate quizz"):
-        if not topic.strip():
-            st.warning("Please enter a role or technology before generating the quizz.")
+        if not role_title.strip() and not interview_context.strip():
+            st.warning(
+                "Please enter a target role or paste relevant job sections before generating the quizz."
+            )
             return
 
+        user_input = f"""
+Target role:
+{role_title.strip()}
+
+Relevant job sections:
+{interview_context.strip()}
+""".strip()
+
+        clean_interview_context = build_clean_interview_context(user_input)
+
+        spinner_message = "Generating your quizz..."
+
+        if use_local_llm:
+            spinner_message = "Generating your quizz with Ollama. This may take a moment..."
+
         try:
-            with st.spinner("Generating questions..."):
+            with st.spinner(spinner_message):
                 quizz_was_created = start_quizz(
-                    topic=topic,
+                    topic=clean_interview_context,
                     difficulty=difficulty,
                     number_of_questions=number_of_questions,
                     use_local_llm=use_local_llm
                 )
+
         except Exception as error:
-            st.error("The quizz could not be generated.")
-            st.write(
-                "If you are using Ollama, make sure Ollama is installed, running, and the model is downloaded."
-            )
-            st.code(str(error))
+            show_generation_error(error)
             return
 
         if not quizz_was_created:
             st.warning(
-                "No valid questions were generated. Try again or use local hardcoded questions."
+                "No valid questions were generated. Try again with fewer questions or paste only technical responsibilities and requirements."
             )
             return
 
         st.rerun()
-
+        
 # Shows the current question, validates the answer,
 # and allows the user to move to the next question.
 
